@@ -4,7 +4,8 @@ AnomalyAI - modul inti
 Final Project Komputasi Statistika Intensif (Topik B).
 
 Isi modul:
-  1. Pembangkitan data simulasi (9 skenario) dan pembacaan data CSV berlabel
+  1. Pembangkitan data simulasi (9 skenario), data benchmark AI4I 2020,
+     dan pembacaan data CSV berlabel
   2. Pembagian data (training normal / validasi / testing) dan standardisasi
   3. Shallow Autoencoder (PyTorch) dan reconstruction error
   4. Pemilihan threshold (maksimum F1 validasi) dan metrik evaluasi
@@ -14,7 +15,7 @@ Isi modul:
   8. Analisis sensitivitas parameter dan replikasi Monte Carlo
 
 Modul yang sama dipakai oleh notebook dan dashboard Streamlit (app.py),
-sehingga hasil keduanya konsisten.
+sehingga hasil keduanya konsisten. Semua metode memakai jumlah epoch yang sama.
 """
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ def scenario_label(sid):
     return f"S{sid}: anomali {s['eps']:.0%}, pergeseran δ = {s['delta']}"
 
 
-def generate_data(sid=6, rep=1, seed=SEED, n=1000, p=5, rho=0.5):
+def generate_data(sid=5, rep=1, seed=SEED, n=1000, p=5, rho=0.5):
     """Data normal multivariat X = mu0 + L Z (LL^T = Sigma, korelasi rho antarvariabel).
 
     Anomali memakai kovarians yang sama, tetapi rata-rata dua variabel pertama
@@ -92,77 +93,143 @@ def load_csv(path_or_buffer, label_col="Label"):
     return data
 
 
-def load_ai4i(path_or_buffer, include_type=False):
-    """Memuat AI4I 2020 dan menyiapkan prediktor tanpa kebocoran label.
+AI4I_FEATURES = {"Air temperature [K]": "Air_temp",
+                 "Process temperature [K]": "Process_temp",
+                 "Rotational speed [rpm]": "Rot_speed",
+                 "Torque [Nm]": "Torque",
+                 "Tool wear [min]": "Tool_wear"}
+AI4I_FAILURE_MODES = ["TWF", "HDF", "PWF", "OSF", "RNF"]
 
-    Target: Machine failure (0=normal, 1=anomali).
-    Prediktor: temperatur udara, temperatur proses, kecepatan rotasi,
-    torsi, dan tool wear. Kolom ID, Product ID, Type, serta TWF/HDF/PWF/OSF/RNF
-    tidak digunakan sebagai prediktor.
+
+AI4I_URL = ("https://archive.ics.uci.edu/static/public/601/"
+            "ai4i+2020+predictive+maintenance+dataset.zip")
+
+
+def download_ai4i(dest="data/ai4i2020.csv", url=AI4I_URL, timeout=60):
+    """Mengunduh arsip AI4I 2020 dari UCI dan menyimpan ai4i2020.csv ke dest."""
+    import io
+    import urllib.request
+    import zipfile
+    folder = os.path.dirname(dest)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    with urllib.request.urlopen(url, timeout=timeout) as resp:
+        payload = resp.read()
+    with zipfile.ZipFile(io.BytesIO(payload)) as z:
+        names = [n for n in z.namelist() if n.lower().endswith("ai4i2020.csv")]
+        if not names:
+            raise ValueError(f"ai4i2020.csv tidak ditemukan di arsip: {z.namelist()}")
+        with z.open(names[0]) as src, open(dest, "wb") as dst:
+            dst.write(src.read())
+    return dest
+
+
+def load_ai4i(path_or_buffer, include_type=False):
+    """Membaca AI4I 2020 Predictive Maintenance Dataset (UCI, file ai4i2020.csv).
+
+    Fitur: lima variabel proses numerik (p = 5). Label anomali = kolom 'Machine failure'.
+    UDI dan Product ID dibuang (hanya pengenal). TWF, HDF, PWF, OSF, RNF dibuang karena
+    merupakan mode kegagalan, yaitu bagian dari label; memakainya sebagai fitur = kebocoran label.
+    include_type=True menambahkan kolom Type (L/M/H) sebagai dummy Type_M dan Type_H.
     """
     raw = pd.read_csv(path_or_buffer)
-    required = ["Air temperature [K]", "Process temperature [K]",
-                "Rotational speed [rpm]", "Torque [Nm]", "Tool wear [min]",
-                "Machine failure"]
-    missing = [c for c in required if c not in raw.columns]
+    raw.columns = [c.strip().lstrip("\ufeff") for c in raw.columns]
+    missing = [c for c in list(AI4I_FEATURES) + ["Machine failure"] if c not in raw.columns]
     if missing:
-        raise ValueError(f"Kolom AI4I tidak ditemukan: {missing}")
-    features = required[:-1]
-    out = raw[features + ["Machine failure"]].copy()
-    out = out.rename(columns={"Machine failure": "Label"})
-    out = out.dropna().reset_index(drop=True)
-    out["Label"] = out["Label"].astype(int)
-    if not set(out["Label"].unique()).issubset({0, 1}):
-        raise ValueError("Machine failure harus bernilai 0 atau 1.")
-    info = {
-        "n": int(len(out)),
-        "p": int(len(features)),
-        "n_normal": int((out["Label"] == 0).sum()),
-        "n_anomaly": int((out["Label"] == 1).sum()),
-        "anomaly_rate": float(out["Label"].mean()),
-        "features": features,
-        "target": "Machine failure"
-    }
-    return out, info
+        raise ValueError(f"Kolom AI4I tidak ditemukan: {missing}. Periksa file ai4i2020.csv.")
+    data = raw[list(AI4I_FEATURES)].rename(columns=AI4I_FEATURES).astype(float)
+    if include_type:
+        if "Type" not in raw.columns:
+            raise ValueError("Kolom Type tidak ditemukan.")
+        for t in ("M", "H"):
+            data[f"Type_{t}"] = (raw["Type"] == t).astype(float)
+    data["Label"] = raw["Machine failure"].astype(int)
+    before = len(data)
+    data = data.dropna().reset_index(drop=True)
+    info = {"baris_awal": before, "baris_akhir": len(data),
+            "baris_duplikat": int(data.duplicated().sum()),
+            "normal": int((data.Label == 0).sum()), "anomali": int(data.Label.sum())}
+    modes = [m for m in AI4I_FAILURE_MODES if m in raw.columns]
+    if modes:
+        any_mode = raw[modes].max(axis=1)
+        info["failure_tanpa_mode"] = int(((raw["Machine failure"] == 1) & (any_mode == 0)).sum())
+        info["mode_tanpa_failure"] = int(((raw["Machine failure"] == 0) & (any_mode == 1)).sum())
+    return data, info
 
 
 # =============================================================================
 # 2. Pembagian data dan standardisasi
 # =============================================================================
 def prepare_data(data, seed=SEED, label_col="Label"):
-    """60% normal untuk training, 20% normal + 50% anomali untuk validasi,
-    20% normal + 50% anomali untuk testing. Scaler hanya di-fit pada training normal."""
-    data = data.reset_index(drop=True)
+    """Split stratified 60/20/20; AE hanya dilatih pada observasi normal di pool training.
+
+    Semua observasi dibagi terlebih dahulu agar validasi dan testing mempertahankan
+    prevalensi kelas. Anomali yang masuk pool training tidak dipakai untuk melatih AE.
+    StandardScaler di-fit hanya pada observasi normal training.
+    """
+    data = data.reset_index(drop=True).copy()
+    if label_col not in data.columns:
+        raise ValueError(f"Kolom label '{label_col}' tidak ditemukan.")
     y = data[label_col].to_numpy().astype(int)
-    if not set(np.unique(y)) <= {0, 1}:
-        raise ValueError("Label harus bernilai 0 (normal) atau 1 (anomali).")
-    normal = np.flatnonzero(y == 0)
-    anomaly = np.flatnonzero(y == 1)
-    if len(anomaly) < 2 or len(normal) < 10:
-        raise ValueError("Data terlalu sedikit: perlu minimal 2 anomali dan 10 normal.")
-    train, rest = train_test_split(normal, test_size=0.4, random_state=seed)
-    vn, tn = train_test_split(rest, test_size=0.5, random_state=seed + 1)
-    va, ta = train_test_split(anomaly, test_size=0.5, random_state=seed + 2)
-    val, test = np.r_[vn, va], np.r_[tn, ta]
-    rng = np.random.default_rng(seed)
-    rng.shuffle(val)
-    rng.shuffle(test)
-    assert len(set(train) | set(val) | set(test)) == len(data)
-    assert not (set(train) & set(val) or set(train) & set(test) or set(val) & set(test))
-    X = data.drop(columns=label_col).to_numpy(dtype=float)
-    scaler = StandardScaler().fit(X[train])
-    tf = lambda ids: scaler.transform(X[ids]).astype(np.float32)
-    return dict(X_train=tf(train), X_val=tf(val), X_test=tf(test),
-                y_val=y[val], y_test=y[test], train_ids=train, val_ids=val,
-                test_ids=test, scaler=scaler, p=X.shape[1],
-                feature_names=list(data.drop(columns=label_col).columns))
+    if set(np.unique(y)) != {0, 1}:
+        raise ValueError("Label harus memuat dua kelas: 0 (normal) dan 1 (anomali).")
+    counts = np.bincount(y, minlength=2)
+    if counts.min() < 5 or counts[0] < 10:
+        raise ValueError("Data terlalu sedikit untuk split stratified 60/20/20.")
+
+    ids = np.arange(len(data))
+    train_pool, rest = train_test_split(
+        ids, test_size=0.40, random_state=seed, stratify=y
+    )
+    val_ids, test_ids = train_test_split(
+        rest, test_size=0.50, random_state=seed + 1, stratify=y[rest]
+    )
+    train_ids = train_pool[y[train_pool] == 0]
+
+    # Pastikan seluruh indeks saling lepas dan mencakup seluruh observasi.
+    assert len(set(train_pool) | set(val_ids) | set(test_ids)) == len(data)
+    assert not (set(train_pool) & set(val_ids))
+    assert not (set(train_pool) & set(test_ids))
+    assert not (set(val_ids) & set(test_ids))
+    assert np.all(y[train_ids] == 0)
+
+    feature_data = data.drop(columns=label_col)
+    if not all(np.issubdtype(dtype, np.number) for dtype in feature_data.dtypes):
+        raise ValueError("Semua variabel prediktor harus numerik.")
+    X = feature_data.to_numpy(dtype=float)
+    if not np.isfinite(X).all():
+        raise ValueError("Data prediktor mengandung nilai hilang atau tak hingga.")
+
+    scaler = StandardScaler().fit(X[train_ids])
+    def transform(index):
+        return scaler.transform(X[index]).astype(np.float32)
+
+    return {
+        "X_train": transform(train_ids),
+        "X_val": transform(val_ids),
+        "X_test": transform(test_ids),
+        "y_val": y[val_ids],
+        "y_test": y[test_ids],
+        "train_ids": train_ids,
+        "train_pool_ids": train_pool,
+        "val_ids": val_ids,
+        "test_ids": test_ids,
+        "scaler": scaler,
+        "p": X.shape[1],
+        "feature_names": list(feature_data.columns),
+    }
 
 
 def split_summary(data, D, label_col="Label"):
+    """Ringkasan pool training, data normal untuk AE, validasi, dan testing."""
     y = data.reset_index(drop=True)[label_col].to_numpy()
     rows = []
-    for name, key in [("Training", "train_ids"), ("Validasi", "val_ids"), ("Testing", "test_ids")]:
-        ids = D[key]
+    for name, ids in [
+        ("Pool training (60%)", D["train_pool_ids"]),
+        ("Training AE (normal saja)", D["train_ids"]),
+        ("Validasi (20%)", D["val_ids"]),
+        ("Testing (20%)", D["test_ids"]),
+    ]:
         rows.append({"Bagian": name, "Normal": int((y[ids] == 0).sum()),
                      "Anomali": int((y[ids] == 1).sum()), "Total": len(ids)})
     return pd.DataFrame(rows)
@@ -249,7 +316,7 @@ def evaluate(y, errors, threshold):
     pred = (np.asarray(errors) > threshold).astype(int)
     tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
     return {"Precision": precision_score(y, pred, zero_division=0),
-            "TPR": recall_score(y, pred, zero_division=0),
+            "Recall": recall_score(y, pred, zero_division=0),
             "FPR": fp / (fp + tn) if (fp + tn) else 0.0,
             "F1": f1_score(y, pred, zero_division=0),
             "ROC_AUC": roc_auc_score(y, errors),
@@ -487,39 +554,16 @@ def fit_and_evaluate(theta, D, epochs=20, batch_size=32, train_seed=SEED):
 
 
 def build_results(D, searches, epochs=20, batch_size=32, train_seed=SEED):
-    """Menyusun hasil akhir dengan pencatatan waktu yang sebanding.
-
-    Waktu optimasi hanya dihitung untuk SA/GA. Waktu training akhir dihitung
-    untuk semua metode. Waktu total SA/GA merupakan waktu pencarian ditambah
-    training ulang model dengan hyperparameter terbaik.
-    """
+    """Menyusun hasil akhir: AE standar (theta awal, tanpa tuning) dan model
+    hasil pencarian (mis. {"AE-SA": hasil_SA, "AE-GA": hasil_GA})."""
     results = {}
-
     base = fit_and_evaluate(BASELINE_THETA, D, epochs, batch_size, train_seed)
-    base_train_s = float(base["train_s"])
-    base.update(
-        search=None,
-        optimization_s=0.0,
-        training_final_s=base_train_s,
-        total_s=base_train_s,
-        time_s=base_train_s,  # dipertahankan untuk kompatibilitas kode lama
-        n_eval=1,
-    )
+    base.update(search=None, time_opt=0.0, time_s=base["train_s"], n_eval=1)
     results["AE standar"] = base
-
     for name, search in searches.items():
         final = fit_and_evaluate(search["best_theta"], D, epochs, batch_size, train_seed)
-        optimization_s = float(search["time_s"])
-        training_final_s = float(final["train_s"])
-        total_s = optimization_s + training_final_s
-        final.update(
-            search=search,
-            optimization_s=optimization_s,
-            training_final_s=training_final_s,
-            total_s=total_s,
-            time_s=total_s,  # Waktu_s lama sekarang konsisten berarti waktu total
-            n_eval=search["n_eval"],
-        )
+        final.update(search=search, time_opt=search["time_s"],
+                     time_s=search["time_s"] + final["train_s"], n_eval=search["n_eval"])
         results[name] = final
     return results
 
@@ -541,13 +585,10 @@ def summary_table(results):
         H, Z, le = r["theta"]
         row = {"Metode": name, "H": H, "Z": Z, "eta": 10 ** le,
                "Evaluasi": r["n_eval"], "Objektif_val": 1 - r["F1_val"],
-               "Threshold": r["tau"],
-               "Waktu_optimasi_s": r.get("optimization_s", 0.0),
-               "Waktu_training_akhir_s": r.get("training_final_s", r["train_s"]),
-               "Waktu_total_s": r.get("total_s", r["time_s"]),
-               "Waktu_s": r.get("total_s", r["time_s"])}
+               "Threshold": r["tau"], "Waktu_optimasi_s": r["time_opt"],
+               "Waktu_training_akhir_s": r["train_s"], "Waktu_total_s": r["time_s"]}
         row.update({k: v for k, v in r["metrics"].items()
-                    if k in ("Precision", "TPR", "FPR", "F1", "ROC_AUC", "AP")})
+                    if k in ("Precision", "Recall", "FPR", "F1", "ROC_AUC", "AP")})
         rows.append(row)
     return pd.DataFrame(rows).set_index("Metode")
 
@@ -565,6 +606,30 @@ def anomaly_table(data, D, result, label_col="Label"):
 # =============================================================================
 # 8. Analisis sensitivitas dan Monte Carlo
 # =============================================================================
+def repeat_on_dataset(D, seeds=(1, 2, 3), budget=50, epochs=20, batch_size=32,
+                      sa_params=None, ga_params=None, warm_start=True, verbose=True):
+    """Menjalankan AE standar, AE-SA, AE-GA pada satu dataset dengan beberapa seed algoritma
+    (pembagian data tetap). Mengembalikan tabel per seed dan hasil seed terakhir."""
+    rows, last = [], None
+    for s in seeds:
+        t0 = time.perf_counter()
+        res = compare_methods(D, budget, epochs, batch_size, seed=SEED + s,
+                              sa_params=sa_params, ga_params=ga_params,
+                              warm_start=warm_start)
+        for m, r in res.items():
+            H, Z, le = r["theta"]
+            row = {"Seed": s, "Metode": m, "H": H, "Z": Z, "eta": 10 ** le,
+                   "Evaluasi": r["n_eval"], "Objektif_val": 1 - r["F1_val"],
+                   "Waktu_s": r["time_s"]}
+            row.update(r["metrics"])
+            rows.append(row)
+        if verbose:
+            f1 = {m: round(r["metrics"]["F1"], 3) for m, r in res.items()}
+            print(f"Seed {s}: F1 test {f1} ({time.perf_counter() - t0:.1f} s)")
+        last = res
+    return pd.DataFrame(rows), last
+
+
 def estimate_runtime(D, epochs=20, batch_size=32, n_trials=3):
     """Rata-rata waktu (detik) untuk satu kali evaluasi fungsi objektif."""
     times = []
@@ -576,7 +641,8 @@ def estimate_runtime(D, epochs=20, batch_size=32, n_trials=3):
 
 
 def sensitivity_analysis(D, method, param, values, seeds=(1, 2, 3), budget=50,
-                         epochs=20, batch_size=32, base_params=None, warm_start=True):
+                         epochs=20, batch_size=32, base_params=None, warm_start=True,
+                         callback=None):
     """Mengubah satu parameter algoritma (mis. alpha pada SA, pm pada GA),
     parameter lain tetap. Diulang untuk beberapa seed algoritma."""
     rows = []
@@ -585,6 +651,8 @@ def sensitivity_analysis(D, method, param, values, seeds=(1, 2, 3), budget=50,
         params[param] = v
         for s in seeds:
             kw = {"sa_params": params} if method == "SA" else {"ga_params": params}
+            if callback is not None:
+                callback(len(rows), len(values) * len(seeds), f"{method} {param}={v}, seed {s}")
             r = run_search(method, D, budget, epochs, batch_size, seed=SEED + s,
                            warm_start=warm_start, **kw)
             final = fit_and_evaluate(r["best_theta"], D, epochs, batch_size)
@@ -597,19 +665,23 @@ def sensitivity_analysis(D, method, param, values, seeds=(1, 2, 3), budget=50,
 
 def run_monte_carlo(scenarios=range(1, 10), reps=range(1, 6), budget=50, epochs=20,
                     batch_size=32, sa_params=None, ga_params=None, warm_start=True,
-                    out_csv="hasil_monte_carlo.csv", verbose=True):
+                    out_csv="hasil_monte_carlo.csv", verbose=True, callback=None):
     """Replikasi Monte Carlo: setiap (skenario, replikasi) memakai data dan pembagian
-    yang sama untuk ketiga metode. Hasil disimpan per baris ke CSV sehingga bisa
-    dilanjutkan (resume) bila proses terhenti."""
-    done = set()
-    if os.path.exists(out_csv):
+    yang sama untuk ketiga metode. Jika out_csv diberikan, hasil disimpan per baris
+    sehingga bisa dilanjutkan (resume) bila proses terhenti; out_csv=None = di memori saja."""
+    scenarios, reps = list(scenarios), list(reps)
+    done, all_rows = set(), []
+    if out_csv and os.path.exists(out_csv):
         old = pd.read_csv(out_csv)
         done = set(zip(old.Skenario, old.Replikasi, old.Metode))
-    total = len(list(scenarios)) * len(list(reps))
+        all_rows = old.to_dict("records")
+    total = len(scenarios) * len(reps)
     k = 0
     for sid in scenarios:
         for rep in reps:
             k += 1
+            if callback is not None:
+                callback(k - 1, total, f"S{sid} replikasi {rep}")
             if all((sid, rep, m) in done for m in METHODS):
                 continue
             t0 = time.perf_counter()
@@ -630,16 +702,20 @@ def run_monte_carlo(scenarios=range(1, 10), reps=range(1, 6), budget=50, epochs=
                        "Waktu_s": r["time_s"]}
                 row.update(r["metrics"])
                 rows.append(row)
-            pd.DataFrame(rows).to_csv(out_csv, mode="a", index=False,
-                                      header=not os.path.exists(out_csv))
+            all_rows.extend(rows)
+            if out_csv:
+                pd.DataFrame(rows).to_csv(out_csv, mode="a", index=False,
+                                          header=not os.path.exists(out_csv))
             if verbose:
                 f1 = {m: round(r["metrics"]["F1"], 3) for m, r in res.items()}
                 print(f"[{k}/{total}] S{sid} rep {rep}: F1 test {f1} "
                       f"({time.perf_counter() - t0:.1f} s)")
-    return pd.read_csv(out_csv)
+    if callback is not None:
+        callback(total, total, "selesai")
+    return pd.DataFrame(all_rows)
 
 
-def summarize_mc(mc, metrics=("F1", "ROC_AUC", "TPR", "FPR", "Waktu_s")):
+def summarize_mc(mc, metrics=("F1", "Precision", "Recall", "ROC_AUC", "Waktu_s")):
     """Rata-rata dan simpangan baku per skenario dan metode."""
     agg = mc.groupby(["Skenario", "Metode"])[list(metrics)].agg(["mean", "std"])
     return agg.round(4)
