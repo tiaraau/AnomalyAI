@@ -226,7 +226,7 @@ def split_summary(data, D, label_col="Label"):
     rows = []
     for name, ids in [
         ("Pool training (60%)", D["train_pool_ids"]),
-        ("Training AE (normal saja)", D["train_ids"]),
+        ("Training AE (normal)", D["train_ids"]),
         ("Validasi (20%)", D["val_ids"]),
         ("Testing (20%)", D["test_ids"]),
     ]:
