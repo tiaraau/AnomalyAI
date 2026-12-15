@@ -537,12 +537,13 @@ with tabs[1]:
         sp = split.iloc[[1, 2, 3]].melt(id_vars="Bagian", value_vars=["Normal", "Anomali"],
                                         var_name="Kelas", value_name="Jumlah")
         show(alt.Chart(sp).mark_bar(cornerRadiusEnd=4).encode(
-            y=alt.Y("Bagian:N", title=None, sort=list(split.Bagian[1:])),
+            y=alt.Y("Bagian:N", title=None, sort=list(split.Bagian[1:]),
+                    axis=alt.Axis(labelLimit=220, labelPadding=8)),
             x=alt.X("Jumlah:Q", stack=True),
             color=alt.Color("Kelas:N", scale=alt.Scale(domain=list(CLASS_COLORS),
                                                       range=list(CLASS_COLORS.values())),
                             legend=alt.Legend(orient="top")),
-            tooltip=["Bagian", "Kelas", "Jumlah"]).properties(height=150))
+            tooltip=["Bagian", "Kelas", "Jumlah"]).properties(height=alt.Step(42)))
         st.markdown('<div class="section-title">Rata-rata per kelas</div>',
                     unsafe_allow_html=True)
         st.dataframe(data.groupby(label_col).mean(numeric_only=True).round(3)
