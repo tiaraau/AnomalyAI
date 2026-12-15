@@ -325,7 +325,7 @@ def chart_outcome(test_df, gx, gy, kind):
 # Sidebar
 # =============================================================================
 with st.sidebar:
-    st.markdown("## 🛰️ AnomalyAI")
+    st.markdown("## 📈 AnomalyAI")
     st.caption("Autoencoder · Simulated Annealing · Genetic Algorithm")
 
     st.markdown("### 1. Data")
@@ -402,8 +402,7 @@ with st.sidebar:
                           disabled=D is None)
     if D is not None:
         sec_eval = est_seconds_per_eval(len(D["X_train"]), epochs, batch_size)
-        est_slot.caption(f"⏱️ Perkiraan waktu: ±{fmt_dur((2 * budget + 3) * sec_eval)} "
-                         "(server gratis bisa lebih lama)")
+        est_slot.caption(f"⏱️ Perkiraan waktu: ±{fmt_dur((2 * budget + 3) * sec_eval)}")
 
 # ----------------------------------------------------------------------------- hero
 if data is not None:
