@@ -328,7 +328,7 @@ with st.sidebar:
     st.markdown("## 🛰️ AnomalyAI")
     st.caption("Autoencoder · Simulated Annealing · Genetic Algorithm")
 
-    st.markdown("### 1 · Data")
+    st.markdown("### 1. Data")
     source = st.radio("Sumber data", ["Simulasi", "AI4I 2020", "CSV berlabel"],
                       help="CSV berlabel: semua kolom numerik + kolom label 0/1.")
     label_col, data, data_info = "Label", None, None
@@ -362,12 +362,12 @@ with st.sidebar:
                 st.error(str(err))
         data_name = "CSV berlabel"
 
-    st.markdown("### 2 · Autoencoder")
+    st.markdown("### 2. Autoencoder")
     epochs = st.slider("Epoch per training", 5, 100, 20, 5,
                        help="Sama untuk AE standar, SA, dan GA agar perbandingan adil.")
     batch_size = st.select_slider("Batch size", [16, 32, 64, 128], 32)
 
-    st.markdown("### 3 · Optimasi")
+    st.markdown("### 3. Optimasi")
     budget = st.slider("Budget evaluasi (SA = GA)", 10, 200, 20, 10,
                        help="Uji coba: 20. Hasil akhir: 50 atau lebih.")
     seed = int(st.number_input("Seed algoritma", 0, 10_000, core.SEED))
@@ -414,10 +414,7 @@ if data is not None:
 else:
     chips = ["Pilih sumber data di panel kiri"]
 st.markdown(
-    '<div class="hero"><span class="eyebrow">Final Project · Komputasi Statistika Intensif</span>'
-    '<h1>AnomalyAI · Deteksi Anomali Multivariat</h1>'
-    '<p>Shallow Autoencoder + optimasi hyperparameter dengan Simulated Annealing dan Genetic Algorithm</p>'
-    '<div class="who">Nama Mahasiswa · NIM 0000000000 · Dosen: Nama Dosen</div>'
+    '<h1>Optimasi Hyperparameter Shallow Autoencoder Menggunakan Simulated Annealing dan Genetic Algorithm untuk Deteksi Anomali Multivariat</h1>'
     f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
     unsafe_allow_html=True)
 
