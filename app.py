@@ -20,51 +20,9 @@ import streamlit as st
 st.set_page_config(page_title="AnomalyAI", page_icon="🛰️", layout="wide",
                    initial_sidebar_state="expanded")
 alt.data_transformers.disable_max_rows()
-# ---- Ikon loading kustom + layar pemuatan awal (sebelum PyTorch dimuat) ----
-st.markdown("""
-<style>
-[data-testid="stStatusWidgetRunningManIcon"] {display: none !important;}
-[data-testid="stStatusWidgetRunningIcon"] {display: flex !important; align-items: center; gap: 8px;
-       width: auto !important; height: auto !important; margin-right: 14px; overflow: visible !important;}
-[data-testid="stStatusWidgetRunningIcon"]::before {
-    content: ""; display: block; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%;
-    background: conic-gradient(from 0deg, #2563EB, #7C3AED, #F97316, rgba(37,99,235,0));
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-            mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-    animation: aai-spin 0.9s linear infinite;}
-[data-testid="stStatusWidgetRunningIcon"]::after {
-    content: "Memproses…"; font-size: 0.85rem; font-weight: 600; opacity: 0.75; white-space: nowrap;}
-@keyframes aai-spin {to {transform: rotate(360deg);}}
-.aai-loader {display: flex; flex-direction: column; align-items: center; justify-content: center;
-       min-height: 60vh; gap: 18px; text-align: center;}
-.aai-ring {width: 64px; height: 64px; border-radius: 50%;
-       background: conic-gradient(from 0deg, #2563EB, #7C3AED, #F97316, rgba(37,99,235,0));
-       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
-               mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
-       animation: aai-spin 0.9s linear infinite;}
-.aai-loader h3 {margin: 0; font-weight: 800;}
-.aai-loader p {margin: 0; opacity: 0.7;}
-</style>
-""", unsafe_allow_html=True)
-
-_loader = st.empty()
-_loader.markdown('<div class="aai-loader"><div class="aai-ring"></div>'
-                 '<h3>AnomalyAI</h3><p>Menyiapkan autoencoder dan PyTorch…</p></div>',
-                 unsafe_allow_html=True)
-import anomalyai_core as core  # noqa: E402  (impor berat: PyTorch)
-_loader.empty()
-
-AI4I_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ai4i2020.csv")
-METHODS = list(core.METHODS)
-COLORS = {"AE standar": "#94A3B8", "AE-SA": "#3B82F6", "AE-GA": "#F97316"}
-CLASS_COLORS = {"Normal": "#94A3B8", "Anomali": "#EF4444"}
-OUTCOME = {"TN": ("#CBD5E1", "circle"), "TP": ("#22C55E", "circle"),
-           "FP": ("#F59E0B", "triangle-up"), "FN": ("#EF4444", "cross")}
-HIGHER_BETTER = ["Precision", "Recall", "F1", "ROC_AUC", "AP"]
-LOWER_BETTER = ["FPR", "Objektif_val", "Waktu_total_s"]
 
 # =============================================================================
-# Gaya tampilan
+# Gaya tampilan (dipasang sebelum PyTorch dimuat agar ikon loading langsung berubah)
 # =============================================================================
 st.markdown("""
 <style>
@@ -84,8 +42,8 @@ st.markdown("""
              letter-spacing: .06em; font-weight: 600;}
 .kpi .value {font-size: 1.75rem; font-weight: 800; margin-top: 4px; line-height: 1.15;}
 .kpi .sub {font-size: 0.84rem; opacity: 0.80; margin-top: 4px;}
-.kpi .up {color: #22C55E; font-weight: 700;}
-.kpi .down {color: #EF4444; font-weight: 700;}
+.kpi .up {color: #606C38; font-weight: 700;}
+.kpi .down {color: #BC4749; font-weight: 700;}
 .step {border: 1px solid rgba(148,163,184,0.30); border-radius: 16px; padding: 18px;
        background: rgba(148,163,184,0.06); height: 100%;}
 .step .num {display: inline-block; width: 30px; height: 30px; border-radius: 50%;
@@ -102,8 +60,69 @@ div[data-testid="stMetric"] {border: 1px solid rgba(148,163,184,0.30); border-ra
 .stTabs [data-baseweb="tab"] {padding: 8px 16px; border-radius: 10px 10px 0 0;
        font-weight: 600;}
 section[data-testid="stSidebar"] .stButton button {font-weight: 700; padding: 0.6rem;}
+
+/* ---- ikon loading kustom (menggantikan ikon perenang bawaan Streamlit) ---- */
+[data-testid="stStatusWidgetRunningManIcon"] {display: none !important;}
+[data-testid="stStatusWidgetRunningIcon"] {display: flex !important; align-items: center; gap: 8px;
+       width: auto !important; height: auto !important; margin-right: 14px; overflow: visible !important;}
+[data-testid="stStatusWidgetRunningIcon"]::before {
+    content: ""; display: block; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%;
+    background: conic-gradient(from 0deg, #6B9080, #D4A373, #7F5539, rgba(107,144,128,0));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    animation: aai-spin 0.9s linear infinite;}
+[data-testid="stStatusWidgetRunningIcon"]::after {
+    content: "Memproses…"; font-size: 0.85rem; font-weight: 600; opacity: 0.75;
+    white-space: nowrap;}
+@keyframes aai-spin {to {transform: rotate(360deg);}}
+/* ---- layar pemuatan awal ---- */
+.aai-loader {display: flex; flex-direction: column; align-items: center; justify-content: center;
+       min-height: 60vh; gap: 18px; text-align: center;}
+.aai-ring {width: 64px; height: 64px; border-radius: 50%;
+       background: conic-gradient(from 0deg, #6B9080, #D4A373, #7F5539, rgba(107,144,128,0));
+       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+               mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+       animation: aai-spin 0.9s linear infinite;}
+.aai-loader h3 {margin: 0; font-weight: 800;}
+.aai-loader p {margin: 0; opacity: 0.7;}
+
+/* ===== Palet krem-sage ===== */
+.stApp, .stApp p, .stApp span, .stApp label, .stApp li, .stApp div, .stApp h1, .stApp h2,
+.stApp h3, .stApp h4, .stApp td, .stApp th {font-weight: 700 !important;}
+.hero {background: #CCD5AE !important; box-shadow: 0 8px 24px rgba(212,163,115,0.25) !important;}
+.hero h1, .hero p {color: #7F5539 !important;}
+.chip {background: rgba(254,250,224,0.65) !important; border: 1px solid #D4A373 !important;
+        color: #7F5539 !important;}
+.kpi, .step, div[data-testid="stMetric"] {background: #FAEDCD !important;
+        border-color: #E9D5B5 !important;}
+.step .num {background: #D4A373 !important;}
+div[data-testid="stAlertContainer"], div[data-testid="stAlert"] > div {background: #FAEDCD !important;
+       color: #7F5539 !important; border: 1px solid #E9D5B5 !important; border-radius: 14px !important;}
+div[data-testid="stAlert"] p {color: #7F5539 !important;}
+.hero .eyebrow {display: inline-block; font-size: 0.78rem; letter-spacing: .08em; text-transform: uppercase;
+       background: rgba(254,250,224,0.7); color: #7F5539; padding: 3px 12px; border-radius: 999px;
+       margin-bottom: 10px;}
+.hero .who {margin-top: 12px; font-size: 0.9rem; color: #7F5539; opacity: .9;}
+.footer {margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #E9D5B5; font-size: .82rem;
+       opacity: .8; text-align: center;}
 </style>
 """, unsafe_allow_html=True)
+
+_loader = st.empty()
+_loader.markdown('<div class="aai-loader"><div class="aai-ring"></div>'
+                 '<h3>AnomalyAI</h3><p>Menyiapkan autoencoder dan PyTorch…</p></div>',
+                 unsafe_allow_html=True)
+import anomalyai_core as core  # noqa: E402  (impor berat: PyTorch)
+_loader.empty()
+
+AI4I_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ai4i2020.csv")
+METHODS = list(core.METHODS)
+COLORS = {"AE standar": "#A5A58D", "AE-SA": "#6B9080", "AE-GA": "#BC6C25"}
+CLASS_COLORS = {"Normal": "#A5A58D", "Anomali": "#BC4749"}
+OUTCOME = {"TN": ("#D6D3C0", "circle"), "TP": ("#6B9080", "circle"),
+           "FP": ("#DDA15E", "triangle-up"), "FN": ("#BC4749", "cross")}
+HIGHER_BETTER = ["Precision", "Recall", "F1", "ROC_AUC", "AP"]
+LOWER_BETTER = ["FPR", "Objektif_val", "Waktu_total_s"]
 
 
 # =============================================================================
@@ -177,7 +196,7 @@ def method_color():
 def styled_summary(df):
     fmt = {c: "{:.4f}" for c in df.columns if df[c].dtype.kind == "f"}
     fmt["eta"] = "{:.2e}"
-    best = "background-color: rgba(34,197,94,0.25); font-weight: 700"
+    best = "background-color: #CCD5AE; font-weight: 700"
     sty = df.style.format(fmt)
     sty = sty.highlight_max(subset=[c for c in HIGHER_BETTER if c in df], props=best)
     sty = sty.highlight_min(subset=[c for c in LOWER_BETTER if c in df], props=best)
@@ -231,7 +250,7 @@ def chart_metrics(summary, metrics=("Precision", "Recall", "F1", "ROC_AUC", "AP"
     bars = base.mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
         color=alt.Color("Metode:N", scale=method_color(), legend=alt.Legend(orient="top")),
         tooltip=["Metode", "Metrik", alt.Tooltip("Nilai:Q", format=".4f")])
-    text = base.mark_text(dy=-7, fontSize=10, color="#94A3B8").encode(text=alt.Text("Nilai:Q", format=".2f"))
+    text = base.mark_text(dy=-7, fontSize=10, color="#7F5539").encode(text=alt.Text("Nilai:Q", format=".2f"))
     return (bars + text).properties(height=360)
 
 
@@ -244,7 +263,7 @@ def chart_time(summary):
         y=alt.Y("Metode:N", sort=METHODS, title=None, axis=alt.Axis(labelOverlap=False)),
         x=alt.X("Detik:Q", stack=True, title="Detik"),
         color=alt.Color("Komponen:N", scale=alt.Scale(domain=["Optimasi", "Training akhir"],
-                                                      range=["#6366F1", "#A5B4FC"]),
+                                                      range=["#6B9080", "#CCD5AE"]),
                         legend=alt.Legend(orient="top")),
         tooltip=["Metode", "Komponen", alt.Tooltip("Detik:Q", format=".2f")],
     ).properties(height=240)
@@ -262,7 +281,7 @@ def chart_confusion(y_true, pred, title):
         x=alt.X("Prediksi:N", sort=["Normal", "Anomali"], axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Aktual:N", sort=["Normal", "Anomali"]))
     rect = base.mark_rect(cornerRadius=8).encode(
-        color=alt.Color("n:Q", scale=alt.Scale(scheme="blues"), legend=None),
+        color=alt.Color("n:Q", scale=alt.Scale(range=["#FEFAE0", "#7F5539"]), legend=None),
         tooltip=["Aktual", "Prediksi", "n"])
     text = base.mark_text(fontSize=22, fontWeight="bold").encode(
         text="n:Q", color=alt.condition(alt.datum.n > thr, alt.value("white"),
@@ -280,7 +299,7 @@ def chart_error_hist(errors, y_true, tau):
                         legend=alt.Legend(orient="top")),
         tooltip=["Kelas", alt.Tooltip("count():Q", title="Jumlah")])
     rule = alt.Chart(pd.DataFrame({"tau": [tau]})).mark_rule(
-        color="#F59E0B", strokeWidth=3, strokeDash=[7, 4]).encode(
+        color="#7F5539", strokeWidth=3, strokeDash=[7, 4]).encode(
         x="tau:Q", tooltip=[alt.Tooltip("tau:Q", format=".4f", title="Threshold τ")])
     return (hist + rule).properties(height=380)
 
@@ -354,10 +373,10 @@ with st.sidebar:
     seed = int(st.number_input("Seed algoritma", 0, 10_000, core.SEED))
     warm = st.toggle("Warm start dari AE standar", True,
                      help="SA mulai dari (H=8, Z=2, η=0,001); GA memasukkannya ke populasi awal.")
-    with st.expander("🔥 Parameter SA"):
+    with st.expander("Parameter SA", icon=":material/thermostat:"):
         T0 = st.number_input("Suhu awal T₀", 0.001, 1.0, 0.05, 0.01, format="%.3f")
         alpha = st.slider("Laju pendinginan α", 0.70, 0.99, 0.90, 0.01)
-    with st.expander("🧬 Parameter GA"):
+    with st.expander("Parameter GA", icon=":material/genetics:"):
         pop_size = st.slider("Ukuran populasi", 4, 30, 10)
         pc = st.slider("Peluang crossover", 0.0, 1.0, 0.8, 0.05)
         pm = st.slider("Peluang mutasi", 0.0, 1.0, 0.2, 0.05)
@@ -389,15 +408,16 @@ with st.sidebar:
 # ----------------------------------------------------------------------------- hero
 if data is not None:
     y_all = data[label_col].to_numpy() if label_col in data else np.zeros(len(data))
-    chips = [f"📁 {data_name}", f"🧮 {len(data):,} observasi".replace(",", "."),
-             f"📐 {data.shape[1] - 1} variabel", f"⚠️ {y_all.mean():.1%} anomali",
-             f"🔁 {epochs} epoch", f"🎯 budget {budget}"]
+    chips = [data_name, f"{len(data):,} observasi".replace(",", "."),
+             f"{data.shape[1] - 1} variabel", f"{y_all.mean():.1%} anomali",
+             f"{epochs} epoch", f"budget {budget}"]
 else:
     chips = ["Pilih sumber data di panel kiri"]
 st.markdown(
-    '<div class="hero"><h1>AnomalyAI · Deteksi Anomali Multivariat</h1>'
-    '<p>Shallow Autoencoder dengan optimasi hyperparameter Simulated Annealing dan Genetic '
-    'Algorithm</p>'
+    '<div class="hero"><span class="eyebrow">Final Project · Komputasi Statistika Intensif</span>'
+    '<h1>AnomalyAI · Deteksi Anomali Multivariat</h1>'
+    '<p>Shallow Autoencoder + optimasi hyperparameter dengan Simulated Annealing dan Genetic Algorithm</p>'
+    '<div class="who">Nama Mahasiswa · NIM 0000000000 · Dosen: Nama Dosen</div>'
     f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
     unsafe_allow_html=True)
 
@@ -438,7 +458,7 @@ if run:
                                        seed=seed, sa_params=SA_PARAMS, ga_params=GA_PARAMS,
                                        callback=callback, warm_start=warm)
         st.write("③ Melatih ulang model terbaik dan mengevaluasi data testing")
-        status.update(label="✅ Analisis selesai", state="complete", expanded=False)
+        status.update(label="Analisis selesai", state="complete", expanded=False)
     st.session_state.update(results=results, results_key=config_key, results_name=data_name)
 
 results = st.session_state.get("results")
@@ -447,8 +467,10 @@ if results is not None and st.session_state.get("results_key") != config_key:
                "Tekan **▶ Jalankan analisis** untuk memperbarui.")
     results = None
 
-tabs = st.tabs(["🏠 Ringkasan", "📊 Data", "🧬 Optimasi", "🎯 Evaluasi",
-                "🔍 Deteksi anomali", "🧪 Analisis lanjutan", "📘 Tentang"])
+tabs = st.tabs([":material/dashboard: Ringkasan", ":material/table_chart: Data",
+                ":material/tune: Optimasi", ":material/monitoring: Evaluasi",
+                ":material/radar: Deteksi anomali", ":material/science: Analisis lanjutan",
+                ":material/info: Tentang"])
 
 # ----------------------------------------------------------------------------- Tentang
 with tabs[6]:
@@ -497,7 +519,7 @@ with tabs[1]:
                   unsafe_allow_html=True)
     c[1].markdown(kpi("Variabel", D["p"], ", ".join(D["feature_names"][:3]) +
                       ("…" if D["p"] > 3 else "")), unsafe_allow_html=True)
-    c[2].markdown(kpi("Anomali", int(y.sum()), f"{(y == 0).sum()} normal", "#EF4444"),
+    c[2].markdown(kpi("Anomali", int(y.sum()), f"{(y == 0).sum()} normal", "#BC4749"),
                   unsafe_allow_html=True)
     c[3].markdown(kpi("Proporsi anomali", f"{y.mean():.2%}", "dari seluruh data"),
                   unsafe_allow_html=True)
@@ -606,7 +628,7 @@ with tabs[0]:
         if overfit:
             st.warning(f"{' dan '.join(overfit)} lebih baik di validasi tetapi tidak di testing: "
                        "indikasi hyperparameter overfit pada data validasi.")
-        st.info("Satu run dipengaruhi keacakan SA/GA. Untuk kesimpulan laporan, gunakan "
+        st.info(icon=":material/lightbulb:", body="Satu run dipengaruhi keacakan SA/GA. Untuk kesimpulan laporan, gunakan "
                 "Monte Carlo di tab 🧪 Analisis lanjutan.")
     mc = st.session_state.get("mc")
     if mc is not None and len(mc):
@@ -710,13 +732,13 @@ with tabs[4]:
     kind = np.where((pred == 1) & (yt == 1), "TP", np.where((pred == 1) & (yt == 0), "FP",
                     np.where((pred == 0) & (yt == 1), "FN", "TN")))
     c = st.columns(4)
-    c[0].markdown(kpi("✅ Terdeteksi benar (TP)", int((kind == "TP").sum()),
-                      f"dari {int(yt.sum())} anomali", "#22C55E"), unsafe_allow_html=True)
-    c[1].markdown(kpi("⚠️ Alarm palsu (FP)", int((kind == "FP").sum()),
-                      f"FPR {r['metrics']['FPR']:.3f}", "#F59E0B"), unsafe_allow_html=True)
-    c[2].markdown(kpi("❌ Terlewat (FN)", int((kind == "FN").sum()),
-                      f"Recall {r['metrics']['Recall']:.3f}", "#EF4444"), unsafe_allow_html=True)
-    c[3].markdown(kpi("📏 Threshold τ", f"{r['tau']:.4f}", "dipilih di data validasi"),
+    c[0].markdown(kpi("Terdeteksi benar (TP)", int((kind == "TP").sum()),
+                      f"dari {int(yt.sum())} anomali", "#6B9080"), unsafe_allow_html=True)
+    c[1].markdown(kpi("Alarm palsu (FP)", int((kind == "FP").sum()),
+                      f"FPR {r['metrics']['FPR']:.3f}", "#DDA15E"), unsafe_allow_html=True)
+    c[2].markdown(kpi("Terlewat (FN)", int((kind == "FN").sum()),
+                      f"Recall {r['metrics']['Recall']:.3f}", "#BC4749"), unsafe_allow_html=True)
+    c[3].markdown(kpi("Threshold τ", f"{r['tau']:.4f}", "dipilih di data validasi"),
                   unsafe_allow_html=True)
     st.write("")
     c1, c2 = st.columns(2)
@@ -869,3 +891,8 @@ with tabs[5]:
                    "bertenaga; gunakan lebih banyak replikasi untuk hasil akhir.")
         st.download_button("⬇️ Unduh hasil Monte Carlo (CSV)", to_csv_bytes(mc),
                            "hasil_monte_carlo.csv", "text/csv")
+
+
+st.markdown('<div class="footer">AnomalyAI · Final Project Komputasi Statistika Intensif · '
+            'Data: simulasi & AI4I 2020 (Matzka, 2020; UCI Machine Learning Repository)</div>',
+            unsafe_allow_html=True)
