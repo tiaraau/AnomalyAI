@@ -5,4 +5,8 @@ maxUploadSize = 50
 gatherUsageStats = false
 
 [theme]
+base = "dark"
 primaryColor = "#3B82F6"
+backgroundColor = "#0D1B1E"
+secondaryBackgroundColor = "#111827"
+textColor = "#F1F5F9"
