@@ -711,9 +711,9 @@ with tabs[2]:
                     unsafe_allow_html=True)
         temps = results["AE-SA"]["search"]["info"]["suhu"]
         td = pd.DataFrame({"Evaluasi": range(1, len(temps) + 1), "Suhu": temps})
-        show(alt.Chart(td).mark_area(line={"color": COLORS["AE-SA"]}, opacity=0.25,
-                                     color=COLORS["AE-SA"]).encode(
+        show(alt.Chart(td).mark_line(point=True, strokeWidth=2.5).encode(
             x="Evaluasi:Q", y=alt.Y("Suhu:Q", scale=alt.Scale(type="log"), title="Suhu T"),
+            color=alt.value(COLORS["AE-SA"]),
             tooltip=["Evaluasi", alt.Tooltip("Suhu:Q", format=".2e")]).properties(height=260))
     with c2:
         st.markdown('<div class="section-title">Kandidat yang dievaluasi</div>',
