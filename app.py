@@ -709,22 +709,27 @@ with tabs[2]:
                 unsafe_allow_html=True)
     hist = pd.concat([results[m]["search"]["history"].assign(Metode=m)
                       for m in ("AE-SA", "AE-GA")])
-    show(alt.Chart(hist).mark_circle(opacity=0.65).encode(
+    kandidat = alt.Chart(hist).mark_circle(opacity=0.65).encode(
         x=alt.X("H:Q", title="H (hidden neuron)",
                 scale=alt.Scale(domain=[3.5, 16.5], nice=False),
                 axis=alt.Axis(values=list(range(4, 17)), format="d")),
         y=alt.Y("eta:Q", title="η (learning rate)",
                 scale=alt.Scale(type="log", domain=[0.00007, 0.15], nice=False),
                 axis=alt.Axis(values=[0.0001, 0.001, 0.01, 0.1], format="~g")),
-        color=alt.Color("Metode:N", legend=alt.Legend(orient="top"),
-                        scale=alt.Scale(domain=["AE-SA", "AE-GA"],
-                                        range=[COLORS["AE-SA"], COLORS["AE-GA"]])),
+        color=alt.Color("Metode:N", scale=method_color(), legend=alt.Legend(orient="top")),
         size=alt.Size("objektif:Q", scale=alt.Scale(range=[350, 50]),
                       title="1 − F1 val (kecil = baik)",
                       legend=alt.Legend(orient="bottom", direction="horizontal", tickCount=4)),
         tooltip=["Metode", "evaluasi", "H", "Z", alt.Tooltip("eta:Q", format=".2e"),
-                 alt.Tooltip("objektif:Q", format=".4f")]).properties(height=600)
-         .interactive())
+                 alt.Tooltip("objektif:Q", format=".4f")])
+    std = pd.DataFrame([{"Metode": "AE standar", "H": 8, "eta": 0.001,
+                         "objektif": 1 - results["AE standar"]["F1_val"]}])
+    titik_std = alt.Chart(std).mark_point(
+        shape="diamond", filled=True, opacity=1, size=260, stroke="#7F5539", strokeWidth=2).encode(
+        x="H:Q", y="eta:Q", color=alt.Color("Metode:N", scale=method_color()),
+        tooltip=["Metode", "H", alt.Tooltip("eta:Q", format=".2e"),
+                 alt.Tooltip("objektif:Q", format=".4f")])
+    show((kandidat + titik_std).properties(height=600))
 
     st.markdown('<div class="section-title">Penurunan suhu SA</div>', unsafe_allow_html=True)
     temps = results["AE-SA"]["search"]["info"]["suhu"]
