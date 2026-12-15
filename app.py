@@ -17,11 +17,42 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-import anomalyai_core as core
-
 st.set_page_config(page_title="AnomalyAI", page_icon="🛰️", layout="wide",
                    initial_sidebar_state="expanded")
 alt.data_transformers.disable_max_rows()
+# ---- Ikon loading kustom + layar pemuatan awal (sebelum PyTorch dimuat) ----
+st.markdown("""
+<style>
+[data-testid="stStatusWidgetRunningManIcon"] {display: none !important;}
+[data-testid="stStatusWidgetRunningIcon"] {display: flex !important; align-items: center; gap: 8px;
+       width: auto !important; height: auto !important; margin-right: 14px; overflow: visible !important;}
+[data-testid="stStatusWidgetRunningIcon"]::before {
+    content: ""; display: block; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%;
+    background: conic-gradient(from 0deg, #2563EB, #7C3AED, #F97316, rgba(37,99,235,0));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    animation: aai-spin 0.9s linear infinite;}
+[data-testid="stStatusWidgetRunningIcon"]::after {
+    content: "Memproses…"; font-size: 0.85rem; font-weight: 600; opacity: 0.75; white-space: nowrap;}
+@keyframes aai-spin {to {transform: rotate(360deg);}}
+.aai-loader {display: flex; flex-direction: column; align-items: center; justify-content: center;
+       min-height: 60vh; gap: 18px; text-align: center;}
+.aai-ring {width: 64px; height: 64px; border-radius: 50%;
+       background: conic-gradient(from 0deg, #2563EB, #7C3AED, #F97316, rgba(37,99,235,0));
+       -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+               mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+       animation: aai-spin 0.9s linear infinite;}
+.aai-loader h3 {margin: 0; font-weight: 800;}
+.aai-loader p {margin: 0; opacity: 0.7;}
+</style>
+""", unsafe_allow_html=True)
+
+_loader = st.empty()
+_loader.markdown('<div class="aai-loader"><div class="aai-ring"></div>'
+                 '<h3>AnomalyAI</h3><p>Menyiapkan autoencoder dan PyTorch…</p></div>',
+                 unsafe_allow_html=True)
+import anomalyai_core as core  # noqa: E402  (impor berat: PyTorch)
+_loader.empty()
 
 AI4I_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "ai4i2020.csv")
 METHODS = list(core.METHODS)
@@ -366,7 +397,7 @@ else:
 st.markdown(
     '<div class="hero"><h1>AnomalyAI · Deteksi Anomali Multivariat</h1>'
     '<p>Shallow Autoencoder dengan optimasi hyperparameter Simulated Annealing dan Genetic '
-    'Algorithm · Final Project Komputasi Statistika Intensif</p>'
+    'Algorithm</p>'
     f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
     unsafe_allow_html=True)
 
