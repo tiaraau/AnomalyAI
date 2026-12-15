@@ -154,6 +154,27 @@ def get_ai4i_from_uci(include_type):
 def get_uploaded(file_bytes, label_col):
     return core.load_csv(io.BytesIO(file_bytes), label_col)
 
+# ---- CSV berlabel: membaca file mentah dan menebak kolom label / kolom ID ----
+LABEL_GUESS = {"label", "class", "kelas", "target", "anomali", "anomaly", "outlier", "y",
+               "machine failure"}
+ID_HINTS = {"id", "no", "nomor", "no.", "index", "idx", "udi", "kode"}
+
+
+@st.cache_data(show_spinner=False)
+def read_raw_csv(file_bytes):
+    df = pd.read_csv(io.BytesIO(file_bytes), sep=None, engine="python")
+    df.columns = [str(c).strip().lstrip("\ufeff") for c in df.columns]
+    return df
+
+
+def looks_like_id(name, s):
+    """True jika kolom kemungkinan besar hanya nomor/ID baris (tidak dipakai sebagai variabel)."""
+    n = name.strip().lower()
+    if n in ID_HINTS or n.startswith("unnamed") or n.endswith("_id") or n.startswith("id_") \
+            or n.endswith(" id"):
+        return True
+    return bool(pd.api.types.is_integer_dtype(s) and len(s) > 1 and s.is_unique
+                and (s.diff().dropna() == 1).all())
 
 def data_hash(df):
     return hashlib.sha256(pd.util.hash_pandas_object(df, index=True).values.tobytes()).hexdigest()
@@ -330,7 +351,7 @@ with st.sidebar:
 
     st.markdown("### 1. Data")
     source = st.radio("Sumber data", ["Simulasi", "AI4I 2020", "CSV berlabel"],
-                      help="CSV berlabel: semua kolom numerik + kolom label 0/1.")
+                      help="CSV berlabel: setelah file diunggah, pilih kolom label dan kolom variabel.")
     label_col, data, data_info = "Label", None, None
 
     if source == "Simulasi":
@@ -353,13 +374,42 @@ with st.sidebar:
             st.error(f"Gagal memuat AI4I: {err}. Coba unggah file ai4i2020.csv secara manual.")
         data_name = "AI4I 2020"
     else:
-        label_col = st.text_input("Nama kolom label (0 = normal, 1 = anomali)", "Label")
-        up = st.file_uploader("File CSV", type="csv")
+        up = st.file_uploader("File CSV", type=["csv", "txt"])
+        raw_csv = None
         if up is not None:
             try:
-                data = get_uploaded(up.getvalue(), label_col)
-            except ValueError as err:
-                st.error(str(err))
+                raw_csv = read_raw_csv(up.getvalue())
+            except Exception as err:
+                st.error(f"Gagal membaca CSV: {err}")
+        if raw_csv is not None:
+            cols = list(raw_csv.columns)
+            guess = next((c for c in cols if c.strip().lower() in LABEL_GUESS), cols[-1])
+            label_col = st.selectbox("Kolom label (0 = normal, 1 = anomali)", cols,
+                                     index=cols.index(guess))
+            numeric = [c for c in cols if c != label_col
+                       and pd.api.types.is_numeric_dtype(raw_csv[c])]
+            text_cols = [c for c in cols if c != label_col and c not in numeric]
+            id_cols = [c for c in numeric if looks_like_id(c, raw_csv[c])]
+            feats = st.multiselect("Kolom variabel", numeric,
+                                   default=[c for c in numeric if c not in id_cols],
+                                   help="Kolom teks tidak ditawarkan. Kolom yang mirip ID/nomor "
+                                        "baris tidak dicentang otomatis.")
+            if id_cols:
+                st.caption(f"Tidak dicentang (mirip ID): {', '.join(id_cols)}")
+            if text_cols:
+                st.caption(f"Diabaikan (bukan angka): {', '.join(text_cols)}")
+            lab = pd.to_numeric(raw_csv[label_col], errors="coerce")
+            if not set(lab.dropna().unique()) <= {0, 1}:
+                st.error(f"Kolom label '{label_col}' harus berisi 0 (normal) dan 1 (anomali).")
+            elif len(feats) < 2:
+                st.warning("Pilih minimal 2 kolom variabel.")
+            else:
+                data = raw_csv[feats].assign(**{label_col: lab})
+                data = data.dropna().reset_index(drop=True)
+                data[label_col] = data[label_col].astype(int)
+                n_drop = len(raw_csv) - len(data)
+                if n_drop:
+                    st.caption(f"{n_drop} baris dengan nilai kosong dibuang.")
         data_name = "CSV berlabel"
 
     st.markdown("### 2. Autoencoder")
