@@ -1,0 +1,41 @@
+ANOMALYAI - PAKET FINAL
+
+Isi:
+- AnomalyAI_Lengkap_FINAL.ipynb : notebook eksperimen (Section 0-9)
+- anomalyai_core.py             : modul AE, SA, GA, evaluasi, sensitivitas, Monte Carlo
+- app.py                        : dashboard Streamlit
+- requirements.txt              : dependensi
+
+MENJALANKAN NOTEBOOK DI GOOGLE COLAB
+1. Upload notebook ke Google Drive.
+2. Pastikan anomalyai_core.py, app.py, requirements.txt berada di folder:
+   MyDrive/Colab Notebooks/AnomalyAI_Project
+3. Buka notebook dan jalankan dari atas sampai Section 6.
+4. Section 8 menjalankan sensitivitas dan Monte Carlo dengan 1 replikasi untuk
+   pemeriksaan cepat 9 skenario. Untuk analisis final, ubah MC_REPS menjadi
+   range(1, 6). File hasil_monte_carlo.csv menjadi checkpoint/resume.
+
+MENJALANKAN DASHBOARD DI KOMPUTER
+1. Ekstrak ZIP.
+2. Buka terminal pada folder hasil ekstrak.
+3. Jalankan:
+   pip install -r requirements.txt
+   streamlit run app.py
+
+CATATAN
+- Dashboard menerima data simulasi atau CSV berlabel (0=normal, 1=anomali).
+- Model AE dilatih hanya pada observasi normal; threshold dipilih dari validasi.
+- Metrik evaluasi dihitung pada testing.
+- Monte Carlo 1 replikasi adalah uji cepat, bukan pengganti replikasi final.
+
+
+DATA RIIL AI4I 2020
+- File ai4i2020.csv disertakan sebagai data mentah.
+- Notebook memanggil core.load_ai4i('ai4i2020.csv') pada Bagian 7.
+- Prediktor yang digunakan: Air temperature, Process temperature,
+  Rotational speed, Torque, dan Tool wear.
+- Target: Machine failure (0=normal, 1=anomali).
+- UDI, Product ID, Type, TWF, HDF, PWF, OSF, dan RNF tidak digunakan
+  sebagai prediktor. Kolom mode kegagalan dikeluarkan untuk menghindari
+  kebocoran informasi target.
+- Untuk dashboard, unggah ai4i2020_anomalyai.csv dan isi nama kolom label: Label.
