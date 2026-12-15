@@ -414,7 +414,8 @@ if data is not None:
 else:
     chips = ["Pilih sumber data di panel kiri"]
 st.markdown(
-    '<div class="hero"><h1">Optimasi Hyperparameter Shallow Autoencoder Menggunakan Simulated Annealing dan Genetic Algorithm untuk Deteksi Anomali Multivariat</h1><div>'
+    '<div class="hero"><h1>AnomalyAI : Optimasi Shallow Autoencoder untuk Deteksi Anomali Multivariat</h1>'
+    '<p>Pendekatan Simulated Annealing dan Genetic Algorithm dalam Optimasi Hyperparameter</p>'
     f'<div class="chips">{"".join(f"<span class=chip>{c}</span>" for c in chips)}</div></div>',
     unsafe_allow_html=True)
 
