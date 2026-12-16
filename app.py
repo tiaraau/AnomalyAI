@@ -729,7 +729,8 @@ with tabs[2]:
         x="H:Q", y="eta:Q", color=alt.Color("Metode:N", scale=method_color()),
         tooltip=["Metode", "H", alt.Tooltip("eta:Q", format=".2e"),
                  alt.Tooltip("objektif:Q", format=".4f")])
-    show((kandidat + titik_std).properties(height=600))
+    zoom = alt.selection_interval(bind="scales", zoom="wheel![event.altKey]")
+    show((kandidat.add_params(zoom) + titik_std).properties(height=600))
 
     st.markdown('<div class="section-title">Penurunan suhu SA</div>', unsafe_allow_html=True)
     temps = results["AE-SA"]["search"]["info"]["suhu"]
