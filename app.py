@@ -728,7 +728,7 @@ with tabs[2]:
         shape="diamond", filled=True, opacity=1, size=260, stroke="#7F5539", strokeWidth=2).encode(
         x="H:Q", y="eta:Q", color=alt.Color("Metode:N", scale=method_color()),
         tooltip=["Metode", "H", alt.Tooltip("eta:Q", format=".2e"),
-                 alt.Tooltip("objektif:Q", format=".4f")])
+                 alt.Tooltip("objektif:Q", format=".4f")]),
     zoom = alt.selection_interval(bind="scales", zoom="wheel![event.altKey]")
     show((kandidat.add_params(zoom) + titik_std).properties(height=600))
 
